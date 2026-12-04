@@ -7,6 +7,7 @@ import tempfile
 from unittest.mock import MagicMock, patch
 
 import requests.exceptions
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.cache import cache
@@ -24,6 +25,59 @@ from lupanes.utils import _get_nevera_cache_key, search_nevera_balance
 from lupanes.views.product import ProductListView
 
 User = get_user_model()
+
+
+class DeliveryNoteAdminCsvExportTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.customer = User.objects.create_user(username="csv-customer")
+        cls.producer = Producer.objects.create(name="Test, Producer")
+        cls.product = Product.objects.create(
+            name="Test Product",
+            producer=cls.producer,
+            unit=Product.Unit.KG,
+        )
+        cls.selected_note = DeliveryNote.objects.create(
+            customer=cls.customer,
+            product=cls.product,
+            quantity=Decimal("1.250"),
+            date=timezone.now(),
+        )
+        cls.other_note = DeliveryNote.objects.create(
+            customer=cls.customer,
+            product=cls.product,
+            quantity=Decimal("2.000"),
+            date=timezone.now(),
+        )
+
+    def test_export_contains_selected_rows_using_list_display(self):
+        from lupanes.admin import DeliveryNoteAdmin
+
+        model_admin = DeliveryNoteAdmin(DeliveryNote, admin.site)
+        request = RequestFactory().post("/")
+        queryset = DeliveryNote.objects.filter(pk=self.selected_note.pk)
+
+        response = model_admin.export_as_csv(request, queryset)
+        rows = list(csv.reader(response.content.decode().splitlines()))
+
+        self.assertEqual(
+            rows[0],
+            ["Date", "customer", "product", "Producer", "Cantidad", "Unit"],
+        )
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(
+            rows[1],
+            [
+                model_admin.date_short(self.selected_note),
+                self.customer.username,
+                str(self.product),
+                str(self.producer),
+                "1,250",
+                self.product.get_unit_display(),
+            ],
+        )
+        self.assertEqual(response["Content-Type"], "text/csv")
+        self.assertIn("attachment;", response["Content-Disposition"])
 
 
 class UserMonthlyConsumptionTestCase(TestCase):
