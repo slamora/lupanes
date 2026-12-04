@@ -6,14 +6,22 @@ from lupanes.models import DeliveryNote, Producer, Product, ProductPrice
 
 @admin.register(DeliveryNote)
 class DeliveryNoteAdmin(admin.ModelAdmin):
-    list_display = ["date_short", "customer", "product", "quantity"]
-    list_filter = ["customer"]
+    list_display = [
+        "date_short",
+        "customer",
+        "product",
+        "product__producer",
+        "quantity",
+        "product__unit",
+    ]
+    list_filter = ["customer", "product__producer"]
     date_hierarchy = "date"
-    search_fields = ["customer__username", "product__name"]
+    search_fields = ["customer__username", "product__name", "product__producer__name"]
     ordering = ["date"]
 
     def date_short(self, obj):
-        return date_format(obj.date, format='SHORT_DATE_FORMAT', use_l10n=True)
+        return date_format(obj.date, format="SHORT_DATE_FORMAT", use_l10n=True)
+
     date_short.admin_order_field = "date"
     date_short.short_description = "Date"
 
