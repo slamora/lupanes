@@ -1,4 +1,4 @@
-django==5.2.19
+django==5.2.20
 django-bootstrap5==26.4
 django-environ
 django-extensions
